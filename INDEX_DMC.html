@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DEVIL MAY CRY: GOTHIC ARENA</title>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: #0c0a0b;
+            color: #d6d3d1;
+            font-family: 'Montserrat', sans-serif;
+            overflow: hidden;
+            height: 100dvh;
+            width: 100vw;
+            position: relative;
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+
+        .hud {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 5;
+            background: linear-gradient(to bottom, rgba(10,8,9,0.85), transparent);
+        }
+        .bars { display: flex; flex-direction: column; gap: 6px; width: 180px; }
+        .bar-wrap { height: 10px; background: #1c1917; border: 1px solid #44403c; box-shadow: inset 0 2px 4px rgba(0,0,0,0.8); }
+        .hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #15803d, #22c55e); transition: width 0.15s; }
+        .dt-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #7f1d1d, #dc2626); transition: width 0.15s; }
+        .label { font-family: 'Cinzel', serif; font-size: 0.7rem; letter-spacing: 2px; color: #a8a29e; font-weight: 700; }
+
+        .rank-box { text-align: right; }
+        .rank { font-family: 'Cinzel', serif; font-size: 3rem; font-weight: 900; line-height: 0.85; color: #b91c1c; text-shadow: 2px 2px 0 #000, 0 0 15px rgba(185, 28, 28, 0.5); }
+        .kills { font-family: 'Cinzel', serif; font-size: 0.75rem; letter-spacing: 1.5px; color: #a8a29e; margin-top: 6px; }
+        .touch-controls {
+            position: absolute;
+            bottom: 24px; left: 24px; right: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .joystick {
+            width: 110px; height: 110px;
+            border-radius: 50%;
+            background: rgba(28, 25, 23, 0.55);
+            border: 1px solid #57534e;
+            position: relative;
+            pointer-events: auto;
+            touch-action: none;
+        }
+        .stick {
+            width: 42px; height: 42px;
+            border-radius: 50%;
+            background: #7f1d1d;
+            border: 1px solid #fca5a5;
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .action-btns { display: flex; gap: 14px; align-items: flex-end; pointer-events: auto; }
+        .act-btn {
+            border-radius: 50%;
+            border: 1px solid #78716c;
+            background: rgba(28, 25, 23, 0.8);
+            color: #e7e5e4;
+            font-family: 'Cinzel', serif;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.7);
+        }
+        .btn-atk { width: 76px; height: 76px; border-color: #991b1b; background: rgba(69, 10, 10, 0.85); font-size: 0.9rem; letter-spacing: 1px; }
+        .btn-dash { width: 56px; height: 56px; font-size: 0.7rem; }
+        .btn-dt { width: 56px; height: 56px; font-size: 0.7rem; opacity: 0.35; transition: 0.2s; }
+        .btn-dt.ready { opacity: 1; border-color: #ef4444; background: #450a0a; color: #fecaca; }
+
+        .overlay {
+            position: absolute; inset: 0;
+            background: rgba(10, 8, 9, 0.94);
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            text-align: center; padding: 24px; z-index: 20;
+        }
+        .overlay h1 { font-family: 'Cinzel', serif; font-size: clamp(2rem, 6vw, 3.4rem); color: #b91c1c; letter-spacing: 4px; margin-bottom: 12px; text-shadow: 0 4px 12px #000; }
+        .overlay p { color: #a8a29e; max-width: 460px; font-size: 0.9rem; line-height: 1.6; margin-bottom: 28px; }
+        .start-btn {
+            padding: 14px 44px; background: #7f1d1d; color: #f5f5f4; border: 1px solid #b91c1c;
+            font-family: 'Cinzel', serif; font-weight: 700; font-size: 1rem; letter-spacing: 3px; cursor: pointer;
+        }
+        @media (min-width: 900px) { .joystick { opacity: 0.3; } .joystick:hover { opacity: 0.85; } }
+    </style>
+</head>
+<body>
+    <div class="hud">
+        <div class="bars">
+            <div class="label">VITALITY</div>
+            <div class="bar-wrap"><div class="hp-fill" id="hp-fill"></div></div>
+            <div class="label" style="color:#b91c1c">DEVIL TRIGGER [E]</div>
+            <div class="bar-wrap"><div class="dt-fill" id="dt-fill"></div></div>
+        </div>
+        <div class="rank-box">
+            <div class="rank" id="rank">D</div>
+            <div class="kills">SLAIN: <span id="kills">0</span></div>
+        </div>
+    </div>
+
+    <canvas id="game"></canvas>
+
+    <div class="touch-controls">
+        <div class="joystick" id="joy"><div class="stick" id="stick"></div></div>
+        <div class="action-btns">
+            <div class="act-btn btn-dt" id="btn-dt">DT</div>
+            <div class="act-btn btn-dash" id="btn-dash">TRICK</div>
+            <div class="act-btn btn-atk" id="btn-atk">SLASH</div>
+        </div>
+    </div>
+
+    <div class="overlay" id="overlay">
+        <h1 id="ov-title">SON OF SPARDA</h1>
+        <p id="ov-desc">
+            <strong>ПК:</strong> WASD / Стрелки — бег, ЛКМ / J — удар Rebellion, Shift — уклонение, E — Devil Trigger.<br>
+            <strong>Телефон:</strong> Стик слева, кнопки удара и рывка справа.
+        </p>
+        <button class="start-btn" id="start-btn">BEGIN HUNT</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        const hpFill = document.getElementById('hp-fill');
+        const dtFill = document.getElementById('dt-fill');
+        const rankEl = document.getElementById('rank');
+        const killsEl = document.getElementById('kills');
+        const btnDt = document.getElementById('btn-dt');
+        const overlay = document.getElementById('overlay');
+
+        let W, H;
+        function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize);
+        resize();
+
+        const ranks = ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
+        let state = { active: false, kills: 0, combo: 0, shake: 0, hitstop: 0, time: 0 };
+        let player = { x: 0, y: 0, r: 18, hp: 100, dt: 0, dtActive: false, angle: 0, atkTimer: 0, atkDir: 1, dashTimer: 0, invuln: 0, walkCycle: 0 };
+        let enemies = [], particles = [], slashes = [];
+        let keys = {}, joyVec = { x: 0, y: 0 };
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (e.code === 'KeyJ' || e.code === 'Space') attack();
+            if (e.code === 'ShiftLeft' || e.code === 'KeyK') dash();
+            if (e.code === 'KeyE') triggerDT();
+        });
+        window.addEventListener('keyup', e => keys[e.code] = false);
+        canvas.addEventListener('pointerdown', e => {
+            if (!state.active) return;
+            player.angle = Math.atan2(e.clientY - player.y, e.clientX - player.x);
+            attack();
+        });
+
+        const joy = document.getElementById('joy'), stick = document.getElementById('stick');
+        let joyActive = false;
+        joy.addEventListener('pointerdown', e => { joyActive = true; moveStick(e); });
+        window.addEventListener('pointermove', e => { if (joyActive) moveStick(e); });
+        window.addEventListener('pointerup', () => { joyActive = false; joyVec = { x: 0, y: 0 }; stick.style.transform = 'translate(-50%, -50%)'; });
+
+        function moveStick(e) {
+            const rect = joy.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+            let dx = e.clientX - cx, dy = e.clientY - cy;
+            const dist = Math.min(35, Math.hypot(dx, dy));
+            const ang = Math.atan2(dy, dx);
+            joyVec.x = (Math.cos(ang) * dist) / 35;
+            joyVec.y = (Math.sin(ang) * dist) / 35;
+            stick.style.transform = `translate(calc(-50% + ${Math.cos(ang)*dist}px), calc(-50% + ${Math.sin(ang)*dist}px))`;
+        }
+
+        document.getElementById('btn-atk').addEventListener('pointerdown', e => { e.stopPropagation(); attack(); });
+        document.getElementById('btn-dash').addEventListener('pointerdown', e => { e.stopPropagation(); dash(); });
+        document.getElementById('btn-dt').addEventListener('pointerdown', e => { e.stopPropagation(); triggerDT(); });
+
+        function spawnBlood(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * Math.PI * 2, s = 1.5 + Math.random() * 5;
+                particles.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s, life: 1, color, size: 2 + Math.random()*3 });
+            }
+        }
+
+        function attack() {
+            if (!state.active || player.atkTimer > 0) return;
+            player.atkTimer = player.dtActive ? 11 : 16;
+            player.atkDir *= -1;
+            const range = player.dtActive ? 115 : 88;
+            slashes.push({ x: player.x, y: player.y, angle: player.angle, range, life: 1, dt: player.dtActive });
+
+            player.x += Math.cos(player.angle) * 16;
+            player.y += Math.sin(player.angle) * 16;
+
+            let hitAny = false;
+            enemies.forEach(en => {
+                const dist = Math.hypot(en.x - player.x, en.y - player.y);
+                const diff = Math.abs(Math.atan2(Math.sin(Math.atan2(en.y - player.y, en.x - player.x) - player.angle), Math.cos(Math.atan2(en.y - player.y, en.x - player.x) - player.angle)));
+                if (dist < range + en.r && diff < 1.35) {
+                    hitAny = true;
+                    en.hp -= player.dtActive ? 55 : 32;
+                    en.x += Math.cos(player.angle) * 24;
+                    en.y += Math.sin(player.angle) * 24;
+                    spawnBlood(en.x, en.y, '#991b1b', 12);
+                    if (player.dtActive) player.hp = Math.min(100, player.hp + 3);
+                }
+            });
+
+            if (hitAny) {
+                state.shake = player.dtActive ? 9 : 4;
+                state.hitstop = 2;
+                state.combo++;
+                if (!player.dtActive) player.dt = Math.min(100, player.dt + 12);
+            }
+        }
+
+        function dash() {
+            if (!state.active || player.dashTimer > 0) return;
+            player.dashTimer = 24;
+            player.invuln = 15;
+            spawnBlood(player.x, player.y, '#57534e', 10);
+            player.x += Math.cos(player.angle) * 95;
+            player.y += Math.sin(player.angle) * 95;
+        }
+
+        function triggerDT() {
+            if (!state.active || player.dt < 100 || player.dtActive) return;
+            player.dtActive = true;
+            state.shake = 14;
+            spawnBlood(player.x, player.y, '#dc2626', 30);
+        }
+        function spawnEnemy() {
+            if (!state.active) return;
+            const side = Math.floor(Math.random() * 4);
+            let x = side === 0 ? -35 : side === 1 ? W + 35 : Math.random() * W;
+            let y = side === 2 ? -35 : side === 3 ? H + 35 : Math.random() * H;
+            const isBoss = state.kills > 0 && state.kills % 12 === 0 && !enemies.some(e => e.boss);
+            enemies.push({
+                x, y,
+                r: isBoss ? 28 : 16,
+                hp: isBoss ? 250 : 55,
+                speed: isBoss ? 1.4 : 2.0 + Math.random() * 1.1,
+                boss: isBoss
+            });
+        }
+
+        function drawDante(p) {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.fillStyle = 'rgba(0,0,0,0.65)';
+            ctx.beginPath();
+            ctx.ellipse(0, 14, 18, 9, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.rotate(p.angle);
+            const sway = Math.sin(p.walkCycle) * 4;
+            const isDT = p.dtActive;
+
+            ctx.fillStyle = isDT ? '#290d0d' : '#7f1d1d';
+            ctx.strokeStyle = isDT ? '#dc2626' : '#450a0a';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(-4, -13); ctx.lineTo(-24 - sway, -16); ctx.lineTo(-20 + sway, 0); ctx.lineTo(-24 - sway, 16); ctx.lineTo(-4, 13);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+
+            ctx.fillStyle = isDT ? '#1c1917' : '#991b1b';
+            ctx.beginPath(); ctx.roundRect(-8, -12, 16, 24, 5); ctx.fill();
+            ctx.fillStyle = '#1c1917';
+            ctx.fillRect(-2, -6, 8, 12);
+
+            ctx.save();
+            let swordAngle = 0.6;
+            if (p.atkTimer > 0) {
+                const progress = 1 - (p.atkTimer / (isDT ? 11 : 16));
+                swordAngle = (-1.4 + progress * 2.8) * p.atkDir;
+            }
+            ctx.rotate(swordAngle);
+            ctx.fillStyle = '#a8a29e';
+            ctx.fillRect(8, -7, 4, 14);
+            ctx.fillStyle = isDT ? '#ef4444' : '#d6d3d1';
+            ctx.beginPath();
+            ctx.moveTo(12, -3.5); ctx.lineTo(isDT ? 48 : 38, -2); ctx.lineTo(isDT ? 54 : 43, 0); ctx.lineTo(isDT ? 48 : 38, 2); ctx.lineTo(12, 3.5);
+            ctx.closePath(); ctx.fill();
+            ctx.restore();
+
+            ctx.fillStyle = isDT ? '#450a0a' : '#e7e5e4';
+            ctx.beginPath(); ctx.arc(1, 0, 7.5, 0, Math.PI * 2); ctx.fill();
+
+            if (isDT) {
+                ctx.fillStyle = '#dc2626';
+                ctx.beginPath();
+                ctx.moveTo(2, -6); ctx.lineTo(-10, -14); ctx.lineTo(-2, -3);
+                ctx.moveTo(2, 6); ctx.lineTo(-10, 14); ctx.lineTo(-2, 3);
+                ctx.fill();
+            } else {
+                ctx.strokeStyle = '#a8a29e'; ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(2, 0); ctx.lineTo(-7, -4);
+                ctx.moveTo(2, 0); ctx.lineTo(-8, 0);
+                ctx.moveTo(2, 0); ctx.lineTo(-7, 4);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawDemon(en) {
+            ctx.save();
+            ctx.translate(en.x, en.y);
+            const ang = Math.atan2(player.y - en.y, player.x - en.x);
+            ctx.fillStyle = 'rgba(0,0,0,0.65)';
+            ctx.beginPath(); ctx.ellipse(0, en.r * 0.8, en.r, en.r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+
+            ctx.rotate(ang);
+            ctx.fillStyle = en.boss ? '#1c1917' : '#292524';
+            ctx.strokeStyle = en.boss ? '#b91c1c' : '#57534e';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.roundRect(-en.r * 0.6, -en.r * 0.8, en.r * 1.2, en.r * 1.6, 4); ctx.fill(); ctx.stroke();
+
+            ctx.fillStyle = '#78716c';
+            ctx.fillRect(en.r * 0.4, en.r * 0.5, en.r * 1.2, 4);
+
+            ctx.fillStyle = en.boss ? '#991b1b' : '#d6d3d1';
+            ctx.beginPath(); ctx.arc(2, 0, en.r * 0.45, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = '#1c1917';
+            ctx.beginPath();
+            ctx.moveTo(0, -en.r * 0.3); ctx.lineTo(-en.r * 0.7, -en.r * 0.8); ctx.lineTo(-2, -en.r * 0.1);
+            ctx.moveTo(0, en.r * 0.3); ctx.lineTo(-en.r * 0.7, en.r * 0.8); ctx.lineTo(-2, en.r * 0.1);
+            ctx.fill();
+            ctx.restore();
+        }
+        function update() {
+            if (!state.active) return;
+            state.time++;
+            if (state.hitstop > 0) { state.hitstop--; return; }
+
+            let mx = joyVec.x, my = joyVec.y;
+            if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+            if (mx !== 0 || my !== 0) {
+                const len = Math.hypot(mx, my);
+                mx /= len; my /= len;
+                player.angle = Math.atan2(my, mx);
+                const spd = player.dtActive ? 6.2 : 4.4;
+                player.x += mx * spd; player.y += my * spd;
+                player.walkCycle += 0.35;
+            }
+            player.x = Math.max(24, Math.min(W - 24, player.x));
+            player.y = Math.max(24, Math.min(H - 24, player.y));
+
+            if (player.atkTimer > 0) player.atkTimer--;
+            if (player.dashTimer > 0) player.dashTimer--;
+            if (player.invuln > 0) player.invuln--;
+
+            if (player.dtActive) {
+                player.dt -= 0.35;
+                if (state.time % 3 === 0) spawnBlood(player.x, player.y, '#991b1b', 1);
+                if (player.dt <= 0) { player.dt = 0; player.dtActive = false; }
+            }
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const en = enemies[i];
+                const ang = Math.atan2(player.y - en.y, player.x - en.x);
+                en.x += Math.cos(ang) * en.speed; en.y += Math.sin(ang) * en.speed;
+
+                if (Math.hypot(player.x - en.x, player.y - en.y) < player.r + en.r && player.invuln <= 0) {
+                    player.hp -= en.boss ? 22 : 10;
+                    player.invuln = 30; state.combo = 0; state.shake = 10;
+                    spawnBlood(player.x, player.y, '#b91c1c', 14);
+                    if (player.hp <= 0) endGame();
+                }
+                if (en.hp <= 0) {
+                    spawnBlood(en.x, en.y, '#7f1d1d', en.boss ? 35 : 18);
+                    enemies.splice(i, 1); state.kills++;
+                    if (enemies.length < 4) spawnEnemy();
+                }
+            }
+
+            if (Math.random() < 0.025 && enemies.length < 8) spawnEnemy();
+            particles.forEach((p, i) => { p.x += p.vx; p.y += p.vy; p.life -= 0.035; if (p.life <= 0) particles.splice(i, 1); });
+            slashes.forEach((s, i) => { s.life -= 0.14; if (s.life <= 0) slashes.splice(i, 1); });
+            if (state.shake > 0) state.shake *= 0.85;
+
+            hpFill.style.width = Math.max(0, player.hp) + '%';
+            dtFill.style.width = player.dt + '%';
+            killsEl.textContent = state.kills;
+            rankEl.textContent = ranks[Math.min(Math.floor(state.combo / 3), ranks.length - 1)];
+            btnDt.classList.toggle('ready', player.dt >= 100 && !player.dtActive);
+        }
+
+        function draw() {
+            ctx.save();
+            if (state.shake > 0.5) ctx.translate((Math.random()-0.5)*state.shake, (Math.random()-0.5)*state.shake);
+
+            ctx.fillStyle = player.dtActive ? '#170c0d' : '#121011';
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.strokeStyle = '#1f1b1c'; ctx.lineWidth = 2;
+            const tile = 75;
+            for (let x = 0; x < W; x += tile) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+            for (let y = 0; y < H; y += tile) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+            const grad = ctx.createRadialGradient(W/2, H/2, W*0.2, W/2, H/2, W*0.75);
+            grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(0,0,0,0.75)');
+            ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+            enemies.forEach(drawDemon);
+            drawDante(player);
+
+            slashes.forEach(s => {
+                ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.angle);
+                ctx.beginPath(); ctx.arc(0, 0, s.range, -1.15, 1.15);
+                ctx.strokeStyle = s.dt ? `rgba(220, 38, 38, ${s.life})` : `rgba(214, 211, 209, ${s.life * 0.85})`;
+                ctx.lineWidth = s.dt ? 12 : 6; ctx.stroke(); ctx.restore();
+            });
+
+            particles.forEach(p => { ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); });
+            ctx.globalAlpha = 1; ctx.restore();
+        }
+
+        function loop() { update(); draw(); requestAnimationFrame(loop); }
+
+        function startGame() {
+            player = { x: W/2, y: H/2, r: 18, hp: 100, dt: 0, dtActive: false, angle: 0, atkTimer: 0, atkDir: 1, dashTimer: 0, invuln: 0, walkCycle: 0 };
+            enemies = []; particles = []; slashes = [];
+            state = { active: true, kills: 0, combo: 0, shake: 0, hitstop: 0, time: 0 };
+            overlay.style.display = 'none';
+            for (let i = 0; i < 3; i++) spawnEnemy();
+        }
+
+        function endGame() {
+            state.active = false;
+            document.getElementById('ov-title').textContent = 'YOU ARE DEAD';
+            document.getElementById('ov-desc').innerHTML = `Повержено демонов: <strong>${state.kills}</strong>`;
+            document.getElementById('start-btn').textContent = 'CONTINUE';
+            overlay.style.display = 'flex';
+        }
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        loop();
+    </script>
+</body>
+</html>

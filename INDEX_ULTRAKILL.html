@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HELLBREAKER // ULTRA-FPS</title>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: #050505;
+            color: #f4f4f5;
+            font-family: 'Share Tech Mono', monospace;
+            overflow: hidden;
+            height: 100dvh;
+            width: 100vw;
+            position: relative;
+        }
+        canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+
+        .hud {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            padding: 14px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 5;
+        }
+        .stats {
+            background: rgba(10, 10, 12, 0.8);
+            border: 1px solid #dc2626;
+            padding: 8px 14px;
+            min-width: 175px;
+        }
+        .hp-val { font-size: 1.6rem; font-weight: bold; color: #ef4444; line-height: 1; }
+        .stamina-row { display: flex; gap: 4px; margin-top: 6px; }
+        .stam-seg { height: 6px; flex: 1; background: #27272a; border: 1px solid #3f3f46; }
+        .stam-seg.active { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+        .coins-row { margin-top: 6px; font-size: 0.85rem; color: #facc15; }
+
+        .style-box {
+            background: rgba(10, 10, 12, 0.8);
+            border: 1px solid #52525b;
+            padding: 8px 14px;
+            text-align: right;
+        }
+        .style-rank { font-size: 1.5rem; font-weight: bold; color: #facc15; }
+        .style-feed { font-size: 0.75rem; color: #a1a1aa; margin-top: 4px; min-height: 36px; line-height: 1.2; }
+
+        .crosshair {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 16px; height: 16px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 4;
+        }
+        .crosshair::before, .crosshair::after {
+            content: ''; position: absolute; background: rgba(255,255,255,0.85);
+        }
+        .crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
+        .crosshair::after { left: 7px; top: 0; width: 2px; height: 16px; }
+        .touch-ui {
+            position: absolute;
+            bottom: 18px; left: 18px; right: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .joy {
+            width: 105px; height: 105px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.2);
+            position: relative;
+            pointer-events: auto;
+            touch-action: none;
+        }
+        .stick {
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            background: #dc2626;
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .btns { display: grid; grid-template-columns: repeat(2, 68px); gap: 10px; pointer-events: auto; }
+        .t-btn {
+            height: 54px;
+            background: rgba(15, 15, 18, 0.85);
+            border: 1px solid #71717a;
+            color: #fff;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.78rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .t-btn.fire { border-color: #ef4444; background: rgba(127, 29, 29, 0.75); }
+        .t-btn.coin { border-color: #eab308; color: #fef08a; }
+        .t-btn.punch { border-color: #38bdf8; color: #bae6fd; }
+
+        .overlay {
+            position: absolute; inset: 0;
+            background: rgba(5, 5, 7, 0.94);
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            text-align: center; padding: 20px; z-index: 20;
+        }
+        .overlay h1 { font-size: clamp(2rem, 6vw, 3.2rem); color: #ef4444; letter-spacing: 3px; margin-bottom: 10px; }
+        .overlay p { color: #a1a1aa; max-width: 480px; font-size: 0.9rem; line-height: 1.5; margin-bottom: 24px; }
+        .start-btn {
+            padding: 14px 40px; background: #dc2626; color: #fff; border: none;
+            font-family: 'Share Tech Mono', monospace; font-size: 1.1rem; font-weight: bold;
+            letter-spacing: 2px; cursor: pointer;
+        }
+        @media (min-width: 900px) { .joy { opacity: 0.25; } }
+    </style>
+</head>
+<body>
+    <div class="hud">
+        <div class="stats">
+            <div class="hp-val">+ <span id="hp">100</span></div>
+            <div class="stamina-row" id="stam-bar">
+                <div class="stam-seg active"></div>
+                <div class="stam-seg active"></div>
+                <div class="stam-seg active"></div>
+            </div>
+            <div class="coins-row">COINS: <span id="coins">4</span> / 4</div>
+        </div>
+        <div class="style-box">
+            <div class="style-rank" id="rank">DESTRUCTIVE</div>
+            <div class="style-feed" id="feed">+ BLOOD IS FUEL<br>READY</div>
+        </div>
+    </div>
+
+    <div class="crosshair"></div>
+    <canvas id="view"></canvas>
+
+    <div class="touch-ui">
+        <div class="joy" id="joy"><div class="stick" id="stick"></div></div>
+        <div class="btns">
+            <div class="t-btn coin" id="btn-coin">COIN [RMB]</div>
+            <div class="t-btn fire" id="btn-fire">FIRE [LMB]</div>
+            <div class="t-btn" id="btn-dash">DASH [SHF]</div>
+            <div class="t-btn punch" id="btn-punch">PUNCH [F]</div>
+        </div>
+    </div>
+
+    <div class="overlay" id="overlay">
+        <h1 id="ov-title">MANKIND IS DEAD</h1>
+        <p id="ov-desc">
+            <strong>BLOOD IS FUEL. HELL IS FULL.</strong><br><br>
+            <strong>ПК:</strong> WASD — ход, Мышь — обзор (клик по экрану) или Стрелки, ЛКМ — огонь, ПКМ / E — монетка, F — удар рукой, Shift — рывок.<br>
+            <strong>Телефон:</strong> Стик слева, поворот свайпом по экрану, кнопки справа.<br><br>
+            <em>Совет:</em> Подбрось монету (COIN) и выстрели в неё для рикошета в голову! Бей врагов вплотную, чтобы лечиться кровью.
+        </p>
+        <button class="start-btn" id="start-btn">DROP INTO HELL</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('view');
+        const ctx = canvas.getContext('2d');
+        let W, H;
+        function resize() { W = canvas.width = Math.floor(window.innerWidth / 2); H = canvas.height = Math.floor(window.innerHeight / 2); }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Генератор 3D-арены со стенами и колоннами
+        const mapSize = 16;
+        const map = [];
+        for (let y = 0; y < mapSize; y++) {
+            map[y] = [];
+            for (let x = 0; x < mapSize; x++) {
+                const isBorder = (x === 0 || y === 0 || x === mapSize - 1 || y === mapSize - 1);
+                const isPillar = (x % 4 === 0 && y % 4 === 0 && x !== 8 && y !== 8);
+                map[y][x] = (isBorder || isPillar) ? 1 : 0;
+            }
+        }
+
+        let player = { x: 8, y: 8, dir: 0, hp: 100, stam: 3, coins: 4, gunRecoil: 0, punchAnim: 0, dashTimer: 0 };
+        let enemies = [], coins = [], bloodParticles = [];
+        let state = { active: false, kills: 0, style: 0, shake: 0, feed: [] };
+        let keys = {}, joyVec = { x: 0, y: 0 };
+        function addFeed(txt, pts) {
+            state.style += pts;
+            state.feed.unshift(txt);
+            if (state.feed.length > 3) state.feed.pop();
+            document.getElementById('feed').innerHTML = state.feed.join('<br>');
+        }
+
+        function throwCoin() {
+            if (!state.active || player.coins < 1) return;
+            player.coins--;
+            coins.push({
+                x: player.x + Math.cos(player.dir) * 0.45,
+                y: player.y + Math.sin(player.dir) * 0.45,
+                vx: Math.cos(player.dir) * 0.08,
+                vy: Math.sin(player.dir) * 0.08,
+                z: 0.1,
+                vz: 0.045,
+                life: 130
+            });
+            addFeed('+ COIN TOSS', 10);
+        }
+
+        function fire() {
+            if (!state.active || player.gunRecoil > 0) return;
+            player.gunRecoil = 12;
+            state.shake = 4;
+
+            let hitCoin = null;
+            coins.forEach((c, idx) => {
+                const dx = c.x - player.x, dy = c.y - player.y;
+                const dist = Math.hypot(dx, dy);
+                const angDiff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - player.dir), Math.cos(Math.atan2(dy, dx) - player.dir)));
+                if (dist < 7 && angDiff < 0.32 && c.z > -0.3) hitCoin = { c, idx };
+            });
+
+            if (hitCoin) {
+                coins.splice(hitCoin.idx, 1);
+                state.shake = 10;
+                addFeed('+ RICOSHOT x2', 150);
+                let target = null, minD = 999;
+                enemies.forEach(en => {
+                    const d = Math.hypot(en.x - hitCoin.c.x, en.y - hitCoin.c.y);
+                    if (d < minD) { minD = d; target = en; }
+                });
+                if (target) damageEnemy(target, 95, true);
+                return;
+            }
+
+            let bestEnemy = null, bestDist = 14;
+            enemies.forEach(en => {
+                const dx = en.x - player.x, dy = en.y - player.y;
+                const dist = Math.hypot(dx, dy);
+                const angDiff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - player.dir), Math.cos(Math.atan2(dy, dx) - player.dir)));
+                if (dist < bestDist && angDiff < 0.14) {
+                    bestDist = dist;
+                    bestEnemy = en;
+                }
+            });
+
+            if (bestEnemy) {
+                damageEnemy(bestEnemy, 45, bestDist < 3.5);
+                addFeed('+ ULTRASHOT', 50);
+            }
+        }
+
+        function punch() {
+            if (!state.active || player.punchAnim > 0) return;
+            player.punchAnim = 14;
+            enemies.forEach(en => {
+                const dx = en.x - player.x, dy = en.y - player.y;
+                const dist = Math.hypot(dx, dy);
+                const angDiff = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - player.dir), Math.cos(Math.atan2(dy, dx) - player.dir)));
+                if (dist < 2.3 && angDiff < 0.75) {
+                    damageEnemy(en, 65, true);
+                    const nx = en.x + Math.cos(player.dir) * 1.1;
+                    const ny = en.y + Math.sin(player.dir) * 1.1;
+                    if (map[Math.floor(ny)] && map[Math.floor(ny)][Math.floor(nx)] === 0) { en.x = nx; en.y = ny; }
+                    state.shake = 8;
+                    addFeed('+ FISTFUL PARRY', 120);
+                }
+            });
+        }
+
+        function dash() {
+            if (!state.active || player.stam < 1 || player.dashTimer > 0) return;
+            player.stam -= 1;
+            player.dashTimer = 10;
+            state.shake = 3;
+        }
+
+        function damageEnemy(en, dmg, closeBlood) {
+            en.hp -= dmg;
+            en.flash = 6;
+            const dist = Math.hypot(en.x - player.x, en.y - player.y);
+            if (dist < 4.0 || closeBlood) {
+                player.hp = Math.min(100, player.hp + 18);
+                for (let i = 0; i < 14; i++) {
+                    bloodParticles.push({ x: W/2 + (Math.random()-0.5)*80, y: H/2 + (Math.random()-0.5)*60, vx: (Math.random()-0.5)*6, vy: -2 - Math.random()*4, life: 20 });
+                }
+            }
+        }
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (e.code === 'KeyF') punch();
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dash();
+            if (e.code === 'KeyE') throwCoin();
+            if (e.code === 'Space') fire();
+        });
+        window.addEventListener('keyup', e => keys[e.code] = false);
+        canvas.addEventListener('mousedown', e => {
+            if (!state.active) return;
+            if (document.pointerLockElement !== canvas && window.innerWidth >= 900) canvas.requestPointerLock();
+            if (e.button === 0) fire();
+            if (e.button === 2) throwCoin();
+        });
+        window.addEventListener('contextmenu', e => e.preventDefault());
+        window.addEventListener('mousemove', e => {
+            if (document.pointerLockElement === canvas && state.active) player.dir += e.movementX * 0.003;
+        });
+
+        const joy = document.getElementById('joy'), stick = document.getElementById('stick');
+        let joyId = null, lookId = null, lastLookX = 0;
+
+        joy.addEventListener('touchstart', e => {
+            e.preventDefault();
+            joyId = e.changedTouches[0].identifier;
+            updateJoy(e.changedTouches[0]);
+        });
+        window.addEventListener('touchmove', e => {
+            for (let t of e.changedTouches) {
+                if (t.identifier === joyId) updateJoy(t);
+                if (t.identifier === lookId && state.active) {
+                    player.dir += (t.clientX - lastLookX) * 0.008;
+                    lastLookX = t.clientX;
+                }
+            }
+        });
+        window.addEventListener('touchend', e => {
+            for (let t of e.changedTouches) {
+                if (t.identifier === joyId) { joyId = null; joyVec = { x: 0, y: 0 }; stick.style.transform = 'translate(-50%, -50%)'; }
+                if (t.identifier === lookId) lookId = null;
+            }
+        });
+        canvas.addEventListener('touchstart', e => {
+            if (!state.active) return;
+            lookId = e.changedTouches[0].identifier;
+            lastLookX = e.changedTouches[0].clientX;
+        });
+
+        function updateJoy(t) {
+            const rect = joy.getBoundingClientRect();
+            const cx = rect.left + rect.width/2, cy = rect.top + rect.height/2;
+            let dx = t.clientX - cx, dy = t.clientY - cy;
+            const dist = Math.min(35, Math.hypot(dx, dy)), ang = Math.atan2(dy, dx);
+            joyVec.x = (Math.cos(ang)*dist)/35; joyVec.y = (Math.sin(ang)*dist)/35;
+            stick.style.transform = `translate(calc(-50% + ${Math.cos(ang)*dist}px), calc(-50% + ${Math.sin(ang)*dist}px))`;
+        }
+
+        document.getElementById('btn-fire').addEventListener('pointerdown', e => { e.stopPropagation(); fire(); });
+        document.getElementById('btn-coin').addEventListener('pointerdown', e => { e.stopPropagation(); throwCoin(); });
+        document.getElementById('btn-punch').addEventListener('pointerdown', e => { e.stopPropagation(); punch(); });
+        document.getElementById('btn-dash').addEventListener('pointerdown', e => { e.stopPropagation(); dash(); });
+
+        function spawnEnemy() {
+            let ex, ey;
+            do {
+                ex = 1.5 + Math.random() * (mapSize - 3);
+                ey = 1.5 + Math.random() * (mapSize - 3);
+            } while (map[Math.floor(ey)][Math.floor(ex)] === 1 || Math.hypot(ex - player.x, ey - player.y) < 3.5);
+            enemies.push({ x: ex, y: ey, hp: 80, flash: 0, atkCd: 60 });
+        }
+        function update() {
+            if (!state.active) return;
+
+            player.stam = Math.min(3, player.stam + 0.015);
+            if (player.coins < 4 && Math.random() < 0.012) player.coins++;
+            if (player.gunRecoil > 0) player.gunRecoil--;
+            if (player.punchAnim > 0) player.punchAnim--;
+
+            if (keys['ArrowLeft']) player.dir -= 0.05;
+            if (keys['ArrowRight']) player.dir += 0.05;
+
+            let forward = -joyVec.y, strafe = joyVec.x;
+            if (keys['KeyW'] || keys['ArrowUp']) forward += 1;
+            if (keys['KeyS'] || keys['ArrowDown']) forward -= 1;
+            if (keys['KeyA']) strafe -= 1;
+            if (keys['KeyD']) strafe += 1;
+
+            let speed = player.dashTimer > 0 ? 0.24 : 0.095;
+            if (player.dashTimer > 0) player.dashTimer--;
+
+            let vx = (Math.cos(player.dir) * forward - Math.sin(player.dir) * strafe) * speed;
+            let vy = (Math.sin(player.dir) * forward + Math.cos(player.dir) * strafe) * speed;
+
+            if (map[Math.floor(player.y)][Math.floor(player.x + vx)] === 0) player.x += vx;
+            if (map[Math.floor(player.y + vy)][Math.floor(player.x)] === 0) player.y += vy;
+
+            for (let i = coins.length - 1; i >= 0; i--) {
+                let c = coins[i];
+                c.x += c.vx; c.y += c.vy; c.z += c.vz; c.vz -= 0.0025; c.life--;
+                if (c.life <= 0 || c.z < -0.5) coins.splice(i, 1);
+            }
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let en = enemies[i];
+                if (en.flash > 0) en.flash--;
+                const ang = Math.atan2(player.y - en.y, player.x - en.x);
+                const dist = Math.hypot(player.x - en.x, player.y - en.y);
+                if (dist > 1.1) {
+                    const nx = en.x + Math.cos(ang) * 0.035;
+                    const ny = en.y + Math.sin(ang) * 0.035;
+                    if (map[Math.floor(ny)][Math.floor(nx)] === 0) { en.x = nx; en.y = ny; }
+                } else if (player.dashTimer <= 0) {
+                    en.atkCd--;
+                    if (en.atkCd <= 0) {
+                        player.hp -= 15;
+                        en.atkCd = 55;
+                        state.shake = 8;
+                        if (player.hp <= 0) endGame();
+                    }
+                }
+                if (en.hp <= 0) {
+                    enemies.splice(i, 1);
+                    state.kills++;
+                    addFeed('+ KILL', 100);
+                    spawnEnemy();
+                }
+            }
+            if (enemies.length < 4) spawnEnemy();
+
+            document.getElementById('hp').textContent = Math.max(0, Math.floor(player.hp));
+            document.getElementById('coins').textContent = player.coins;
+            const segs = document.querySelectorAll('.stam-seg');
+            segs.forEach((s, idx) => s.classList.toggle('active', player.stam >= idx + 1));
+
+            const styleNames = ['DESTRUCTIVE', 'CHAOTIC', 'BRUTAL', 'ANARCHIC', 'SUPREME', 'SSADISTIC', 'ULTRAKILL'];
+            document.getElementById('rank').textContent = styleNames[Math.min(Math.floor(state.style / 300), styleNames.length - 1)];
+            if (state.shake > 0) state.shake *= 0.85;
+        }
+
+        function draw() {
+            ctx.save();
+            if (state.shake > 0.5) ctx.translate((Math.random()-0.5)*state.shake, (Math.random()-0.5)*state.shake);
+
+            ctx.fillStyle = '#09090b'; ctx.fillRect(0, 0, W, H/2);
+            ctx.fillStyle = '#18181b'; ctx.fillRect(0, H/2, W, H/2);
+
+            const fov = Math.PI / 3;
+            const zBuffer = new Array(W);
+            for (let x = 0; x < W; x++) {
+                const rayAng = (player.dir - fov / 2) + (x / W) * fov;
+                const sin = Math.sin(rayAng), cos = Math.cos(rayAng);
+                let dist = 0, hit = false, side = 0;
+                while (!hit && dist < 16) {
+                    dist += 0.05;
+                    const rx = Math.floor(player.x + cos * dist);
+                    const ry = Math.floor(player.y + sin * dist);
+                    if (map[ry] && map[ry][rx] === 1) {
+                        hit = true;
+                        const bx = (player.x + cos * dist) - rx;
+                        const by = (player.y + sin * dist) - ry;
+                        side = (Math.min(bx, 1 - bx) < Math.min(by, 1 - by)) ? 1 : 0;
+                    }
+                }
+                const perpDist = dist * Math.cos(rayAng - player.dir);
+                zBuffer[x] = perpDist;
+                const wallH = Math.min(H * 2, H / perpDist);
+                const shade = Math.max(18, 145 - perpDist * 9 - side * 25);
+                ctx.fillStyle = `rgb(${shade}, ${Math.floor(shade*0.2)}, ${Math.floor(shade*0.25)})`;
+                ctx.fillRect(x, (H - wallH) / 2, 1, wallH);
+            }
+
+            const sprites = [
+                ...enemies.map(e => ({ ...e, type: 'enemy', dist: Math.hypot(e.x - player.x, e.y - player.y) })),
+                ...coins.map(c => ({ ...c, type: 'coin', dist: Math.hypot(c.x - player.x, c.y - player.y) }))
+            ].sort((a, b) => b.dist - a.dist);
+
+            sprites.forEach(sp => {
+                const dx = sp.x - player.x, dy = sp.y - player.y;
+                let ang = Math.atan2(dy, dx) - player.dir;
+                while (ang > Math.PI) ang -= Math.PI * 2;
+                while (ang < -Math.PI) ang += Math.PI * 2;
+
+                if (Math.abs(ang) < fov * 0.7 && sp.dist > 0.3) {
+                    const screenX = (0.5 + ang / fov) * W;
+                    const size = Math.min(H, (H / sp.dist) * (sp.type === 'coin' ? 0.15 : 0.75));
+                    const col = Math.floor(screenX);
+                    if (col >= 0 && col < W && zBuffer[col] > sp.dist) {
+                        if (sp.type === 'enemy') {
+                            ctx.fillStyle = sp.flash > 0 ? '#fff' : '#991b1b';
+                            ctx.fillRect(screenX - size * 0.25, H/2 - size * 0.4, size * 0.5, size * 0.85);
+                            ctx.fillStyle = '#facc15';
+                            ctx.fillRect(screenX - size * 0.12, H/2 - size * 0.25, size * 0.08, size * 0.06);
+                            ctx.fillRect(screenX + size * 0.04, H/2 - size * 0.25, size * 0.08, size * 0.06);
+                        } else {
+                            const coinY = H/2 - sp.z * (H / sp.dist);
+                            ctx.fillStyle = '#facc15';
+                            ctx.beginPath();
+                            ctx.arc(screenX, coinY, Math.max(3, size * 0.5), 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                }
+            });
+
+            bloodParticles.forEach((b, i) => {
+                b.x += b.vx; b.y += b.vy; b.vy += 0.4; b.life--;
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(b.x, b.y, 4, 4);
+                if (b.life <= 0) bloodParticles.splice(i, 1);
+            });
+
+            const bob = Math.sin(Date.now() * 0.01) * 3;
+            const recoilY = player.gunRecoil * 2;
+            ctx.fillStyle = '#27272a';
+            ctx.fillRect(W * 0.68, H * 0.65 + bob + recoilY, 26, 65);
+            ctx.fillStyle = '#52525b';
+            ctx.fillRect(W * 0.69, H * 0.58 + bob + recoilY, 16, 40);
+            if (player.gunRecoil > 8) {
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.arc(W * 0.71, H * 0.56 + recoilY, 14, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (player.punchAnim > 0) {
+                const ext = Math.sin((player.punchAnim / 14) * Math.PI) * 70;
+                ctx.fillStyle = '#2563eb';
+                ctx.fillRect(W * 0.15 + ext * 0.5, H - ext - 20, 45, 90);
+            }
+
+            ctx.restore();
+        }
+
+        function loop() { update(); draw(); requestAnimationFrame(loop); }
+
+        function startGame() {
+            player = { x: 8, y: 8, dir: 0, hp: 100, stam: 3, coins: 4, gunRecoil: 0, punchAnim: 0, dashTimer: 0 };
+            enemies = []; coins = []; bloodParticles = [];
+            state = { active: true, kills: 0, style: 0, shake: 0, feed: [] };
+            document.getElementById('overlay').style.display = 'none';
+            for (let i = 0; i < 4; i++) spawnEnemy();
+        }
+
+        function endGame() {
+            state.active = false;
+            if (document.pointerLockElement) document.exitPointerLock();
+            document.getElementById('ov-title').textContent = 'SYSTEM FAILURE';
+            document.getElementById('ov-desc').innerHTML = `KILLS: <strong>${state.kills}</strong> // STYLE: <strong>${state.style}</strong>`;
+            document.getElementById('start-btn').textContent = 'RESTART';
+            document.getElementById('overlay').style.display = 'flex';
+        }
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        loop();
+    </script>
+</body>
+</html>
