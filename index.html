@@ -1,44 +1,100 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Мои игры</title>
-  <style>
-    body {
-      margin: 0;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      background: #0f0f13;
-      color: #fff;
-      font-family: sans-serif;
-      gap: 20px;
-    }
-    h1 { margin-bottom: 10px; letter-spacing: 2px; }
-    a {
-      display: block;
-      width: 280px;
-      padding: 18px;
-      text-align: center;
-      text-decoration: none;
-      color: #fff;
-      font-weight: bold;
-      font-size: 18px;
-      border-radius: 8px;
-      transition: 0.2s;
-    }
-    .dmc { background: #8b0000; border: 2px solid #ff2a2a; }
-    .dmc:hover { background: #b30000; transform: scale(1.03); }
-    .ultra { background: #7a3e00; border: 2px solid #ff8c00; }
-    .ultra:hover { background: #a35200; transform: scale(1.03); }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
 </head>
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: rgb(198, 248, 231);
+    overflow: hidden;
+}
+
+body::before {
+    content: '';
+    position: absolute;
+    top: 30px;
+    right: 50px;
+    width: 60px;
+    height: 60px;
+    background-color: #FFD700;
+    border-radius: 50%;
+    box-shadow: 0 0 30px #FFA500;
+}
+
+.car {
+    position: absolute;
+    bottom: 100px;
+    width: 200px;
+    left: 10px;
+    height: 60px;
+    background-color: red;
+    border-radius: 10px 10px 0 0;
+    animation: drive 3s linear infinite;
+}
+
+.car::before {
+    content: '';
+    position: absolute;
+    left: 30px;
+    top: -20px;
+    width: 120px;
+    height: 25px;
+    background-color: aqua;
+    border-radius: 8px 8px 0 0;
+    border: 2px solid cornflowerblue;
+}
+
+.car::after {
+    content: '';
+    position: absolute;
+    bottom: -20px;
+    left: 20px;
+    width: 40px;
+    height: 40px;
+    background-color: rgb(31, 31, 31);
+    border-radius: 50%;
+    box-shadow: 100px 0 0 0 #0a0b0b;
+}
+
+.road-line {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 90px;
+    background-color: #333;
+}
+
+.road-line::after {
+    content: '';
+    position: absolute;
+    bottom: 80px;
+    top: 40%;
+    width: 100%;
+    height: 8px;
+    background-color: rgb(158, 156, 156);
+}
+
+@keyframes drive {
+    0% {
+        transform: translateX(0);
+    }
+    100% {
+        transform: translateX(1000px);
+    }
+}
+
+</style>
 <body>
-  <h1>ВЫБЕРИ ИГРУ</h1>
-  <a class="dmc" href="INDEX_DMC.html">DEVIL MAY CRY: GOTHIC ARENA</a>
-  <a class="ultra" href="INDEX_ULTRAKILL.html">HELLBREAKER // ULTRA-FPS</a>
+    <div class="car"></div>
+    <div class="road-line"></div>
 </body>
 </html>
